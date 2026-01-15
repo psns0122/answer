@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.todolist.auth.mapper.AuthMapper">
+
+    <select id="findByLoginId" resultType="com.todolist.auth.dto.UserDto">
+        SELECT id, login_id AS loginId, password_hash AS passwordHash, email, name
+        FROM users WHERE login_id = #{loginId}
+    </select>
+
+    <insert id="insertUser" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO users (login_id, password, password_hash, email, name)
+        VALUES (#{loginId}, #{password}, #{passwordHash}, #{email}, #{name})
+    </insert>
+
+    <select id="existsByLoginId" resultType="boolean">
+        SELECT COUNT(*) > 0 FROM users WHERE login_id = #{loginId}
+    </select>
+
+    <select id="findByEmail" resultType="com.todolist.auth.dto.UserDto">
+        SELECT id, login_id as loginId, name, email, password_hash as passwordHash
+        FROM users
+        WHERE email = #{email}
+    </select>
+
+    <update id="updatePassword">
+        UPDATE users
+        SET password_hash = #{passwordHash}
+        WHERE id = #{id}
+    </update>
+
+</mapper>

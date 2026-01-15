@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.todolist.list.mapper.ListMapper">
+
+    <select id="findAllTodos" resultType="com.todolist.list.dto.TodoResponse">
+        SELECT
+        t.id,
+        t.content,
+        t.is_completed AS completed,
+        t.target_date AS targetDate,
+        t.category_id AS categoryId,
+        c.name AS categoryName
+        FROM todos t
+        LEFT JOIN categories c ON t.category_id = c.id
+        WHERE t.user_id = #{userId}
+        <if test="date != null">
+            AND t.target_date = #{date}
+        </if>
+        ORDER BY t.created_at DESC
+    </select>
+
+    <insert id="insertTodo">
+        INSERT INTO todos (user_id, category_id, content, target_date)
+        VALUES (#{userId}, #{categoryId}, #{content}, #{targetDate})
+    </insert>
+
+    <update id="updateTodo">
+        UPDATE todos
+        <set>
+            <if test="req.content != null and req.content != ''">
+                content = #{req.content},
+            </if>
+            <if test="req.categoryId != null">
+                category_id = #{req.categoryId},
+            </if>
+            <if test="req.targetDate != null">
+                target_date = #{req.targetDate},
+            </if>
+        </set>
+        WHERE id = #{id} AND user_id = #{userId}
+    </update>
+
+    <delete id="deleteTodo">
+        DELETE FROM todos
+        WHERE id = #{id} AND user_id = #{userId}
+    </delete>
+
+    <update id="updateTodoStatus">
+        UPDATE todos SET is_completed = #{completed}
+        WHERE id = #{id} AND user_id = #{userId}
+    </update>
+
+    <select id="findCategories" resultType="com.todolist.list.dto.CategoryDto">
+        SELECT id, name FROM categories
+    </select>
+</mapper>

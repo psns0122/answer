@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PILSA TODOLIST - Final</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;700&display=swap');
+        body { font-family: 'Noto Sans KR', sans-serif; background-color: #f9f9f9; }
+        .hand-drawn { border: 2px solid #333; border-radius: 12px; box-shadow: 4px 4px 0px #333; }
+        .strike { text-decoration: line-through; color: #999; }
+    </style>
+</head>
+
+<body class="p-8">
+<div id="app" class="max-w-md mx-auto">
+
+    <!-- LOGIN -->
+    <div v-if="view === 'login'" class="hand-drawn bg-white p-8 space-y-6">
+        <h1 class="text-2xl font-bold text-center">PILSA TODOLIST</h1>
+
+        <div class="space-y-4">
+            <div class="flex items-center gap-2">
+                <span class="w-12 font-bold">ID</span>
+                <input v-model.trim="loginForm.loginId" type="text"
+                       class="flex-1 border-2 border-black rounded p-2 outline-none focus:outline-none focus:ring-0">
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="w-12 font-bold">PW</span>
+                <input v-model="loginForm.password" type="password"
+                       class="flex-1 border-2 border-black rounded p-2 outline-none focus:outline-none focus:ring-0">
+            </div>
+        </div>
+
+        <button @click="handleLogin"
+                class="w-full border-2 border-black rounded-lg py-3 font-bold hover:bg-gray-100 transition">
+            로그인
+        </button>
+
+        <div class="flex justify-between text-sm text-gray-600 underline px-2">
+            <button @click="view = 'findPw'">비밀번호 찾기</button>
+            <button @click="view = 'signup'">회원가입</button>
+        </div>
+    </div>
+
+    <!-- SIGNUP -->
+    <div v-if="view === 'signup'" class="hand-drawn bg-white p-8 space-y-4">
+        <h1 class="text-xl font-bold text-center border-b-2 border-black pb-2 mb-4">회원가입</h1>
+
+        <div class="space-y-3">
+            <div class="flex gap-2">
+                <span class="w-16 text-sm font-bold flex items-center">ID</span>
+                <input v-model.trim="signupForm.loginId" type="text"
+                       class="flex-1 border-2 border-black rounded p-1 outline-none focus:outline-none focus:ring-0">
+                <button @click="checkDuplicate"
+                        class="border-2 border-black rounded px-2 text-xs font-bold whitespace-nowrap hover:bg-gray-100">
+                    중복확인
+                </button>
+            </div>
+
+            <div class="flex gap-2">
+                <span class="w-16 text-sm font-bold flex items-center">이름</span>
+                <input v-model.trim="signupForm.name" type="text" placeholder="실명을 입력하세요"
+                       class="flex-1 border-2 border-black rounded p-1 outline-none focus:outline-none focus:ring-0">
+            </div>
+
+            <div class="flex gap-2">
+                <span class="w-16 text-sm font-bold flex items-center">PW</span>
+                <input v-model="signupForm.password" type="password"
+                       class="flex-1 border-2 border-black rounded p-1 outline-none focus:outline-none focus:ring-0">
+            </div>
+
+            <div class="flex gap-2">
+                <span class="w-16 text-sm font-bold flex items-center">PW 확인</span>
+                <input v-model="signupForm.pwConfirm" type="password"
+                       class="flex-1 border-2 border-black rounded p-1 outline-none focus:outline-none focus:ring-0">
+            </div>
+
+            <div class="flex gap-2">
+                <span class="w-16 text-sm font-bold flex items-center">email</span>
+                <input v-model.trim="signupForm.email" type="text"
+                       class="flex-1 border-2 border-black rounded p-1 outline-none focus:outline-none focus:ring-0">
+            </div>
+        </div>
+
+        <button @click="handleSignup"
+                class="w-full border-2 border-black rounded-lg py-2 mt-4 font-bold hover:bg-gray-100">
+            회원가입
+        </button>
+        <button @click="view = 'login'" class="w-full text-xs text-gray-400 mt-2">로그인으로 돌아가기</button>
+    </div>
+
+    <!-- FIND PW -->
+    <div v-if="view === 'findPw'" class="hand-drawn bg-white p-8 space-y-6 text-center">
+        <h1 class="text-xl font-bold border-b-2 border-black pb-2">비밀번호 찾기</h1>
+
+        <div class="flex items-center gap-2">
+            <span class="font-bold">email</span>
+            <input v-model.trim="findPwEmail" type="text"
+                   class="flex-1 border-2 border-black rounded p-1 outline-none focus:outline-none focus:ring-0">
+        </div>
+
+        <button @click="handleFindPw"
+                class="w-full border-2 border-black rounded-lg py-2 font-bold hover:bg-gray-100">
+            임시 PW 발송하기
+        </button>
+        <button @click="view = 'login'" class="text-xs text-gray-400 underline">로그인으로 돌아가기</button>
+    </div>
+
+    <!-- todo -->
+    <div v-if="view === 'todo'"
+         class="hand-drawn bg-white p-6 space-y-6 flex flex-col overflow-hidden max-h-[80vh]">
+        <header class="flex justify-between items-center gap-3">
+            <h1 class="text-xl font-bold truncate">{{ userName }}님의 TODO</h1>
+
+            <div class="flex items-center gap-3 shrink-0">
+                <button @click="refreshTodos" :disabled="refreshing"
+                        class="text-xs underline text-gray-600 disabled:opacity-40">
+                    새로고침
+                </button>
+                <button @click="handleLogout" class="text-xs text-red-500 underline">로그아웃</button>
+            </div>
+        </header>
+
+        <!-- filters -->
+        <div class="flex gap-2">
+            <select v-model="filterDate" @change="fetchTodos"
+                    class="flex-1 border-2 border-black rounded p-1 text-xs font-bold outline-none focus:outline-none focus:ring-0">
+                <option value="">모든 날짜</option>
+                <option :value="todayStr()">오늘만 보기</option>
+            </select>
+
+            <select v-model="filterCategory"
+                    class="flex-1 border-2 border-black rounded p-1 text-xs font-bold outline-none focus:outline-none focus:ring-0">
+                <option value="all">전체 카테고리</option>
+                <option v-for="cat in categories" :key="cat.id" :value="cat.id">
+                    {{ cat.name }}
+                </option>
+            </select>
+        </div>
+
+        <!-- list -->
+        <div class="flex-1 space-y-3 overflow-y-auto overflow-x-hidden max-h-[340px] pr-1">
+            <div v-if="filteredTodos.length === 0" class="text-center py-10 text-gray-400 italic">
+                할 일이 없습니다. 등록해 보세요.
+            </div>
+
+            <div v-for="todo in filteredTodos" :key="todo.id" class="min-w-0">
+                <!-- editing -->
+                <div v-if="editingId === todo.id"
+                     class="border-2 border-black rounded-lg p-3 space-y-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <input type="checkbox" v-model="todo.completed" disabled class="w-5 h-5 accent-black opacity-50 shrink-0">
+                        <input v-model="editTodo.content" type="text"
+                               class="flex-1 min-w-0 border-b-2 border-black outline-none focus:outline-none focus:ring-0 px-1"
+                               placeholder="할 일 내용">
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <select v-model.number="editTodo.categoryId"
+                                class="flex-1 border-2 border-black rounded p-1 text-xs font-bold outline-none focus:outline-none focus:ring-0">
+                            <option :value="null">카테고리</option>
+                            <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
+                        </select>
+
+                        <input type="date" v-model="editTodo.targetDate"
+                               class="border-2 border-black rounded p-1 text-xs font-bold outline-none focus:outline-none focus:ring-0">
+                    </div>
+
+                    <div class="flex justify-end gap-3 text-[11px]">
+                        <button class="underline" @click="saveEdit(todo)">저장</button>
+                        <button class="underline text-gray-500" @click="cancelEdit">취소</button>
+                    </div>
+                </div>
+
+                <!-- normal -->
+                <div v-else class="flex items-center gap-2 group min-w-0">
+                    <input type="checkbox" v-model="todo.completed" @change="toggleTodo(todo)"
+                           class="w-5 h-5 accent-black shrink-0">
+
+                    <div class="flex-1 min-w-0">
+                        <div :class="todo.completed ? 'strike' : ''"
+                             class="font-medium border-b border-dashed border-gray-400 truncate">
+                            {{ todo.content }}
+                        </div>
+                    </div>
+
+                    <span class="text-[10px] px-2 py-[2px] rounded-full border shrink-0"
+                          :class="badgeClass(todo.categoryId)">
+            {{ todo.categoryName }}
+          </span>
+
+                    <button class="text-[11px] text-gray-500 underline opacity-0 group-hover:opacity-100 transition shrink-0"
+                            @click="openEdit(todo)">
+                        수정
+                    </button>
+                    <button class="text-[11px] text-gray-500 underline opacity-0 group-hover:opacity-100 transition shrink-0"
+                            @click="deleteTodo(todo)">
+                        삭제
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- add -->
+        <div class="border-t-2 border-black pt-4 space-y-2">
+            <div class="flex gap-2 items-center">
+                <input type="date" v-model="newTodo.targetDate"
+                       class="border-2 border-black rounded p-1 text-xs font-bold outline-none focus:outline-none focus:ring-0">
+                <select v-model.number="newTodo.categoryId"
+                        class="flex-1 border-2 border-black rounded p-1 text-xs font-bold outline-none focus:outline-none focus:ring-0">
+                    <option :value="null">카테고리 선택</option>
+                    <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.name }}</option>
+                </select>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <input v-model.trim="newTodo.content" type="text" placeholder="할 일 입력..."
+                       class="flex-1 border-b-2 border-black outline-none focus:outline-none focus:ring-0 px-1">
+                <button @click="addTodo"
+                        class="font-bold border-2 border-black px-4 py-1 rounded hover:bg-black hover:text-white transition">
+                    등록
+                </button>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    const { createApp, ref, computed, onMounted } = Vue;
+
+    createApp({
+        setup() {
+            const API_BASE = "/api";
+
+            const view = ref("login");
+            const userName = ref("");
+            const categories = ref([]);
+            const todos = ref([]);
+
+            const editingId = ref(null);
+            const editTodo = ref({ content: "", categoryId: null, targetDate: "" });
+
+            const loginForm = ref({ loginId: "", password: "" });
+            const signupForm = ref({ loginId: "", name: "", password: "", pwConfirm: "", email: "" });
+            const findPwEmail = ref("");
+
+            const todayStr = () => {
+                const d = new Date();
+                d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+                return d.toISOString().slice(0, 10);
+            };
+            const filterDate = ref("");
+            const filterCategory = ref("all");
+
+            const newTodo = ref({
+                content: "",
+                categoryId: null,
+                targetDate: todayStr()
+            });
+
+            const refreshing = ref(false);
+
+            // token header
+            axios.interceptors.request.use(config => {
+                const token = localStorage.getItem("accessToken");
+                if (token) config.headers.Authorization = `Bearer ${token}`;
+                return config;
+            });
+
+            // deterministic color by category id
+            const PALETTE = [
+                "bg-red-100 text-red-700 border-red-200",
+                "bg-orange-100 text-orange-700 border-orange-200",
+                "bg-amber-100 text-amber-700 border-amber-200",
+                "bg-lime-100 text-lime-700 border-lime-200",
+                "bg-emerald-100 text-emerald-700 border-emerald-200",
+                "bg-teal-100 text-teal-700 border-teal-200",
+                "bg-sky-100 text-sky-700 border-sky-200",
+                "bg-blue-100 text-blue-700 border-blue-200",
+                "bg-indigo-100 text-indigo-700 border-indigo-200",
+                "bg-violet-100 text-violet-700 border-violet-200",
+                "bg-fuchsia-100 text-fuchsia-700 border-fuchsia-200",
+                "bg-rose-100 text-rose-700 border-rose-200",
+            ];
+
+            const badgeClass = (categoryId) => {
+                const id = Number(categoryId);
+                if (!Number.isFinite(id)) return "bg-gray-100 text-gray-700 border-gray-200";
+                return PALETTE[id % PALETTE.length];
+            };
+
+            const fetchTodos = async () => {
+                try {
+                    const params = {};
+                    if (filterDate.value) params.date = filterDate.value;
+
+                    const res = await axios.get(`${API_BASE}/list/todos`, { params });
+                    const arr = Array.isArray(res.data) ? res.data : [];
+                    todos.value = arr.map(t => ({
+                        ...t,
+                        completed: !!t.completed
+                    }));
+                } catch (e) {
+                    if (e.response?.status === 401) handleLogout();
+                }
+            };
+
+            const fetchCategories = async () => {
+                try {
+                    const res = await axios.get(`${API_BASE}/list/categories`);
+                    const arr = Array.isArray(res.data) ? res.data : [];
+                    categories.value = arr.map(c => ({
+                        id: Number(c.id),
+                        name: String(c.name ?? "")
+                    }));
+                } catch (e) {
+                    if (e.response?.status === 401) handleLogout();
+                }
+            };
+
+            const filteredTodos = computed(() => {
+                if (filterCategory.value === "all") return todos.value;
+                const cid = Number(filterCategory.value);
+                return todos.value.filter(t => Number(t.categoryId) === cid);
+            });
+
+            const handleLogin = async () => {
+                try {
+                    const res = await axios.post(`${API_BASE}/auth/login`, loginForm.value);
+                    localStorage.setItem("accessToken", res.data.accessToken);
+                    userName.value = res.data.name;
+                    view.value = "todo";
+                    await fetchCategories();
+                    await fetchTodos();
+                } catch (e) {
+                    alert(e.response?.data?.message || "로그인 실패");
+                }
+            };
+
+            const handleSignup = async () => {
+                if (signupForm.value.password !== signupForm.value.pwConfirm) return alert("비밀번호 불일치");
+                try {
+                    await axios.post(`${API_BASE}/auth/signup`, signupForm.value);
+                    alert("회원가입 완료. 로그인해 주세요.");
+                    view.value = "login";
+                } catch (e) {
+                    alert(e.response?.data?.message || "가입 실패");
+                }
+            };
+
+            const checkDuplicate = async () => {
+                if (!signupForm.value.loginId) return alert("ID를 입력하세요.");
+                try {
+                    const res = await axios.get(`${API_BASE}/auth/check-id`, { params: { loginId: signupForm.value.loginId }});
+                    alert(res.data ? "이미 사용 중인 ID입니다." : "사용 가능한 ID입니다.");
+                } catch (e) {
+                    alert("중복 확인 실패");
+                }
+            };
+
+            const handleFindPw = async () => {
+                try {
+                    await axios.post(`${API_BASE}/auth/password/find`, { email: findPwEmail.value });
+                    alert("메일로 임시 정보를 발송했습니다.");
+                    view.value = "login";
+                } catch (e) {
+                    alert(e.response?.data?.message || "발송 실패");
+                }
+            };
+
+            const addTodo = async () => {
+                if (!newTodo.value.content || !newTodo.value.categoryId) return alert("내용과 카테고리를 입력하세요.");
+                try {
+                    await axios.post(`${API_BASE}/list/todos`, newTodo.value);
+                    newTodo.value.content = "";
+                    await fetchTodos();
+                } catch (e) {
+                    alert("등록 실패");
+                }
+            };
+
+            const openEdit = (todo) => {
+                editingId.value = todo.id;
+                editTodo.value = {
+                    content: todo.content,
+                    categoryId: todo.categoryId ?? null,
+                    targetDate: todo.targetDate
+                };
+            };
+
+            const cancelEdit = () => {
+                editingId.value = null;
+                editTodo.value = { content: "", categoryId: null, targetDate: "" };
+            };
+
+            const saveEdit = async (todo) => {
+                if (!editTodo.value.content || !editTodo.value.categoryId || !editTodo.value.targetDate) {
+                    return alert("내용/카테고리/날짜는 필수");
+                }
+                try {
+                    await axios.patch(`${API_BASE}/list/todos/${todo.id}`, {
+                        content: editTodo.value.content,
+                        categoryId: editTodo.value.categoryId,
+                        targetDate: editTodo.value.targetDate
+                    });
+
+                    const idx = todos.value.findIndex(t => t.id === todo.id);
+                    if (idx !== -1) {
+                        const cat = categories.value.find(c => Number(c.id) === Number(editTodo.value.categoryId));
+                        todos.value[idx] = {
+                            ...todos.value[idx],
+                            content: editTodo.value.content,
+                            targetDate: editTodo.value.targetDate,
+                            categoryId: editTodo.value.categoryId,
+                            categoryName: cat ? cat.name : todos.value[idx].categoryName
+                        };
+                    }
+                    cancelEdit();
+                } catch (e) {
+                    alert("수정 실패");
+                }
+            };
+
+            const deleteTodo = async (todo) => {
+                if (!confirm("삭제할까?")) return;
+                try {
+                    await axios.delete(`${API_BASE}/list/todos/${todo.id}`);
+                    todos.value = todos.value.filter(t => t.id !== todo.id);
+                } catch (e) {
+                    alert("삭제 실패");
+                }
+            };
+
+            const toggleTodo = async (todo) => {
+                try {
+                    // 백엔드 ToggleRequest: boolean completed -> JSON 키는 completed가 맞음
+                    await axios.patch(`${API_BASE}/list/todos/${todo.id}/status`, { completed: todo.completed });
+                } catch (e) {
+                    alert("상태 변경 실패");
+                    todo.completed = !todo.completed;
+                }
+            };
+
+            const refreshTodos = async () => {
+                if (refreshing.value) return;
+                refreshing.value = true;
+                try {
+                    await fetchTodos();
+                } finally {
+                    refreshing.value = false;
+                }
+            };
+
+            const handleLogout = () => {
+                localStorage.removeItem("accessToken");
+                view.value = "login";
+                todos.value = [];
+                categories.value = [];
+                filterDate.value = "";
+                filterCategory.value = "all";
+                cancelEdit();
+            };
+
+            onMounted(() => {
+                // 필요하면 토큰 있을 때 자동 진입/로드 로직 추가 가능
+            });
+
+            return {
+                view, userName,
+                categories, todos,
+                loginForm, signupForm, findPwEmail,
+                filterDate, filterCategory, todayStr,
+                newTodo,
+                editingId, editTodo,
+                filteredTodos,
+                refreshing,
+
+                handleLogin, handleSignup, checkDuplicate, handleFindPw,
+                fetchTodos, fetchCategories,
+                addTodo, openEdit, cancelEdit, saveEdit,
+                deleteTodo, toggleTodo,
+                refreshTodos,
+                handleLogout,
+                badgeClass
+            };
+        }
+    }).mount("#app");
+</script>
+</body>
+</html>
