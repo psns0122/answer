@@ -29,30 +29,27 @@ public class ListServiceImpl implements ListService {
   
   @Override
   public List<TodoResponse> getTodos(LocalDate date) {
-    return listMapper.findAllTodos(getCurrentUserId(), date);
+  
   }
   
   @Override
   public void addTodo(TodoRequest request) {
-    request.setUserId(getCurrentUserId());
-    listMapper.insertTodo(request);
+  
   }
   
   @Override
   public void updateTodo(Long id, TodoUpdateRequest request) {
-    int updated = listMapper.updateTodo(id, getCurrentUserId(), request);
-    if (updated == 0) throw new ListException("권한이 없거나 존재하지 않는 할 일입니다.", HttpStatus.FORBIDDEN);
+  
   }
   
   @Override
   public void deleteTodo(Long id) {
-    int deleted = listMapper.deleteTodo(id, getCurrentUserId());
-    if (deleted == 0) throw new ListException("권한이 없거나 존재하지 않는 할 일입니다.", HttpStatus.FORBIDDEN);
+  
   }
   
   @Override
   public void toggleTodo(Long id, boolean completed) {
-    int updated = listMapper.updateTodoStatus(id, getCurrentUserId(), completed);
+    // TODO: 아래 코드를 참고하여 나머지 등록, 수정, 삭제 코드에도 예외처리 (exception) 을 적용하세요.
     if (updated == 0) throw new ListException("권한이 없거나 존재하지 않는 할 일입니다.", HttpStatus.FORBIDDEN);
   }
   
